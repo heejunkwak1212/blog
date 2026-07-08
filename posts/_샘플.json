@@ -1,0 +1,91 @@
+{
+  "title": "옥정 영어학원, 등록 전 이것 하나만 확인하세요",
+  "tags": [
+    "옥정영어",
+    "옥정공부방",
+    "옥정영어공부방",
+    "율정중영어",
+    "옥빛고영어"
+  ],
+  "blocks": [
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "안녕하세요"
+        },
+        {
+          "text": ", 옥정 중고등 영",
+          "color": "red"
+        },
+        {
+          "text": "어 전문 프롬나우 영어입니다. 😊"
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "겨울방학을 앞두고 "
+        },
+        {
+          "text": "문법 기초가 흔들리는 우리 아이들",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": " 때문에 고민이 많으시죠?"
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "section_quote",
+      "text": "1단계: 흔들리지 않는 문법 체계 정립"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "이 시기를 놓치면 "
+        },
+        {
+          "text": "고등 내신까지 흔들립니다",
+          "bold": true,
+          "color": "red"
+        },
+        {
+          "text": "."
+        }
+      ]
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "image",
+      "slot": "성적표 인증 사진",
+      "filename": null
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "📍 옥정동 중고등 영어 프롬나우"
+        }
+      ]
+    }
+  ]
+}

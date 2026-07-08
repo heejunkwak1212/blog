@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프롬나우 블로그 스튜디오</title>
+<style>
+:root {
+  --bg: #f6f5f1;
+  --card: #ffffff;
+  --ink: #1c1b18;
+  --sub: #6f6a5e;
+  --line: #e8e5dd;
+  --accent: #22432f;
+  --accent-soft: #eef2ee;
+  --danger: #a63a30;
+  --hl: #fff593;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(30,28,20,.06), 0 8px 24px rgba(30,28,20,.05);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: 'Pretendard', -apple-system, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  font-size: 15px; line-height: 1.6;
+}
+button { font-family: inherit; cursor: pointer; }
+input, textarea { font-family: inherit; }
+
+.layout { display: flex; height: 100vh; }
+
+/* ---------- 사이드바 ---------- */
+.sidebar {
+  width: 300px; flex-shrink: 0; border-right: 1px solid var(--line);
+  background: var(--card); display: flex; flex-direction: column; overflow-y: auto;
+}
+.brand { padding: 26px 24px 18px; border-bottom: 1px solid var(--line); }
+.brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
+.brand p { margin: 4px 0 0; font-size: 12.5px; color: var(--sub); }
+.side-section { padding: 20px 20px 8px; }
+.side-section h2 {
+  margin: 0 0 10px; font-size: 11.5px; font-weight: 700; color: var(--sub);
+  text-transform: uppercase; letter-spacing: 1.2px;
+}
+textarea.topic {
+  width: 100%; min-height: 64px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  font-size: 14px; background: #fbfaf7; outline: none;
+}
+textarea.topic:focus { border-color: var(--accent); background: #fff; }
+.extra-toggle { background: none; border: none; color: var(--sub); font-size: 12.5px; padding: 6px 2px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 10px; padding: 9px 14px; font-size: 13.5px; font-weight: 600;
+  transition: background .12s, border-color .12s;
+}
+.btn:hover { background: #f4f2ec; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: #2c5540; }
+.btn.wide { width: 100%; margin-top: 10px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.danger-ghost { color: var(--danger); }
+
+.post-list { padding: 6px 12px 24px; }
+.post-item {
+  padding: 10px 12px; border-radius: 10px; cursor: pointer; margin-bottom: 2px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.post-item:hover { background: #f4f2ec; }
+.post-item.active { background: var(--accent-soft); }
+.post-item .t { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post-item .d { font-size: 11.5px; color: var(--sub); }
+
+/* ---------- 메인 ---------- */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--card);
+}
+.topbar .doc { flex: 1; min-width: 0; }
+.topbar .doc .name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .doc .status { font-size: 11.5px; color: var(--sub); }
+.banner {
+  background: #fdf6e3; border-bottom: 1px solid #f0e6c8; color: #7a5c12;
+  padding: 9px 28px; font-size: 13px; display: none;
+}
+.editor-scroll { flex: 1; overflow-y: auto; }
+.editor { max-width: 760px; margin: 0 auto; padding: 36px 32px 140px; }
+.empty-state { text-align: center; color: var(--sub); padding: 120px 20px; }
+.empty-state .big { font-size: 40px; margin-bottom: 12px; }
+
+input.title-input {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-size: 27px; font-weight: 800; letter-spacing: -.4px; padding: 4px 2px 10px;
+  border-bottom: 1px solid var(--line);
+}
+input.tags-input {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-size: 13px; color: var(--accent); padding: 10px 2px 18px;
+}
+
+/* 서식 툴바 */
+.fmt-bar {
+  position: sticky; top: 12px; z-index: 5;
+  display: inline-flex; gap: 4px; padding: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); margin-bottom: 18px;
+}
+.fmt-bar button {
+  border: none; background: none; border-radius: 8px; padding: 6px 11px;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.fmt-bar button:hover { background: #f1efe8; }
+.fmt-bar .b-bold { font-weight: 800; }
+.fmt-bar .b-hl { background: var(--hl); }
+.fmt-bar .b-hl:hover { background: #f5ea7e; }
+.fmt-bar .b-red { color: var(--danger); }
+.fmt-bar .sep { width: 1px; background: var(--line); margin: 4px 2px; }
+
+/* 블록 */
+.block { position: relative; border-radius: 10px; padding: 2px 8px; margin: 0 -8px; }
+.block:hover { background: #faf9f5; }
+.block .ctrl {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: none; gap: 2px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 9px; padding: 2px; box-shadow: var(--shadow);
+}
+.block:hover .ctrl { display: inline-flex; }
+.block .ctrl button {
+  border: none; background: none; padding: 4px 7px; border-radius: 6px;
+  font-size: 12px; color: var(--sub);
+}
+.block .ctrl button:hover { background: #f1efe8; color: var(--ink); }
+.rich {
+  outline: none; font-size: 15.5px; line-height: 1.85; padding: 6px 2px;
+  word-break: keep-all; white-space: pre-wrap;
+}
+.rich:empty:before { content: '문단 내용을 입력하세요'; color: #c2bdb0; }
+.rich .hl { background: var(--hl); }
+.rich .red { color: #ff0010; }
+.blk-blank { height: 26px; display: flex; align-items: center; }
+.blk-blank span { font-size: 10.5px; color: #cfcabb; letter-spacing: 2px; }
+.quote-wrap { border-left: 3px solid var(--ink); padding-left: 16px; margin: 10px 0; }
+input.quote-input {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-size: 17.5px; font-weight: 800; padding: 6px 0;
+}
+.blk-divider { display: flex; align-items: center; padding: 16px 0; }
+.blk-divider i { flex: 1; border-top: 1px solid #cfcabb; margin: 0 30%; }
+.img-block {
+  border: 1.5px dashed #cfc9ba; border-radius: 12px; padding: 16px; margin: 10px 0;
+  background: #fbfaf6;
+}
+.img-block input.slot {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-size: 13.5px; color: var(--sub); padding: 2px 0 8px;
+}
+.img-block .file-row { display: flex; align-items: center; gap: 10px; }
+.img-block img.thumb { max-height: 90px; border-radius: 8px; border: 1px solid var(--line); }
+.img-block .fname { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+.img-block .hint { font-size: 12px; color: #b0aa99; }
+
+/* 블록 추가 바 */
+.add-bar {
+  display: flex; gap: 6px; margin-top: 26px; padding-top: 18px;
+  border-top: 1px dashed var(--line); flex-wrap: wrap;
+}
+.add-bar button {
+  border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+  padding: 7px 14px; font-size: 12.5px; font-weight: 600; color: var(--sub);
+}
+.add-bar button:hover { color: var(--ink); border-color: #cfcabb; }
+
+/* ---------- 자동 입력 패널 ---------- */
+.job-panel {
+  position: fixed; right: 24px; bottom: 24px; width: 380px; z-index: 50;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(30,28,20,.18); padding: 18px 20px; display: none;
+}
+.job-panel h3 { margin: 0 0 6px; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+.job-panel .msg { font-size: 13.5px; color: var(--sub); margin-bottom: 10px; }
+.job-panel .joblog {
+  max-height: 130px; overflow-y: auto; background: #faf9f5; border-radius: 8px;
+  font-size: 11.5px; color: var(--sub); padding: 8px 10px; margin-bottom: 10px;
+  font-family: Consolas, monospace; white-space: pre-wrap;
+}
+.job-panel ul { margin: 6px 0; padding-left: 18px; font-size: 12.5px; }
+.spin {
+  width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+  border-radius: 50%; animation: sp 1s linear infinite; display: inline-block;
+}
+@keyframes sp { to { transform: rotate(360deg); } }
+.dot-green { width: 9px; height: 9px; border-radius: 50%; background: #3f8f5f; display: inline-block; }
+.dot-red { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); display: inline-block; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+  background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 20px;
+  font-size: 13.5px; z-index: 99; opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+.toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>프롬나우 블로그 스튜디오</h1>
+      <p>옥정 중고등 영어 · 네이버 블로그 자동 포스팅</p>
+    </div>
+
+    <div class="side-section">
+      <h2>새 글 생성</h2>
+      <textarea id="topic" class="topic" placeholder="주제를 입력하세요&#10;예) 겨울방학 중등 문법 특강 안내"></textarea>
+      <button class="extra-toggle" onclick="toggleExtra()">+ 추가 지시사항 (선택)</button>
+      <textarea id="extra" class="topic" style="display:none; min-height:48px;" placeholder="예) 실제 사례: 율정중 2학년 ○○, 내신 68점→92점"></textarea>
+      <button id="genBtn" class="btn primary wide" onclick="generate()">✦ 글 생성</button>
+      <button class="btn wide" onclick="newBlankPost()">빈 글로 시작</button>
+    </div>
+
+    <div class="side-section" style="padding-bottom:0;">
+      <h2>보관함</h2>
+    </div>
+    <div class="post-list" id="postList"></div>
+  </aside>
+
+  <main class="main">
+    <div class="banner" id="keyBanner">
+      ⚠ .env 파일에 OPENROUTER_API_KEY 가 없습니다. openrouter.ai → Keys 에서 발급한 키를 넣어야 글 생성이 가능합니다. (자동 입력·편집은 사용 가능)
+    </div>
+    <div class="topbar">
+      <div class="doc">
+        <div class="name" id="docName">문서를 선택하거나 새 글을 생성하세요</div>
+        <div class="status" id="docStatus"></div>
+      </div>
+      <button class="btn" id="saveBtn" onclick="savePost()" disabled>저장</button>
+      <button class="btn" id="previewBtn" onclick="openPreview()" disabled>미리보기</button>
+      <button class="btn danger-ghost" id="deleteBtn" onclick="deletePost()" disabled>삭제</button>
+      <button class="btn primary" id="typeBtn" onclick="startTyping()" disabled>네이버에 자동 입력 ▸</button>
+    </div>
+
+    <div class="editor-scroll">
+      <div class="editor" id="editor">
+        <div class="empty-state" id="emptyState">
+          <div class="big">✎</div>
+          왼쪽에서 주제를 입력하고 <b>글 생성</b>을 누르면<br>여기에 편집 가능한 글이 나타납니다.
+        </div>
+        <div id="editArea" style="display:none;">
+          <input id="titleInput" class="title-input" placeholder="제목">
+          <input id="tagsInput" class="tags-input" placeholder="#태그 (쉼표로 구분)">
+          <div class="fmt-bar">
+            <button class="b-bold" title="굵게" onmousedown="event.preventDefault()" onclick="fmtBold()">가</button>
+            <button class="b-hl" title="노란 형광펜" onmousedown="event.preventDefault()" onclick="fmtWrap('hl')">형광펜</button>
+            <button class="b-red" title="빨간 글씨" onmousedown="event.preventDefault()" onclick="fmtWrap('red')">빨강</button>
+            <span class="sep"></span>
+            <button title="선택 영역의 서식 제거" onmousedown="event.preventDefault()" onclick="fmtClear()">서식 지우기</button>
+          </div>
+          <div id="blocks"></div>
+          <div class="add-bar">
+            <button onclick="addBlock('paragraph')">+ 문단</button>
+            <button onclick="addBlock('blank')">+ 빈 줄</button>
+            <button onclick="addBlock('section_quote')">+ 소제목(인용구)</button>
+            <button onclick="addBlock('divider')">+ 구분선</button>
+            <button onclick="addBlock('image')">+ 이미지</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 자동 입력 상태 패널 -->
+<div class="job-panel" id="jobPanel">
+  <h3 id="jobTitle"><span class="spin"></span> 자동 입력 진행 중</h3>
+  <div class="msg" id="jobMsg"></div>
+  <div class="joblog" id="jobLog"></div>
+  <div id="jobExtra"></div>
+  <div style="display:flex; gap:8px; margin-top:6px;">
+    <button class="btn primary" id="loginDoneBtn" style="display:none;" onclick="loginDone()">로그인 완료</button>
+    <button class="btn" id="jobCloseBtn" style="display:none;" onclick="closeBrowser()">브라우저 닫고 마치기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const state = { name: null, dirty: false };
+let jobTimer = null;
+
+/* ---------------- 공통 ---------------- */
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2400);
+}
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("요청 실패: " + r.status));
+  return data;
+}
+function esc(s) {
+  return (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function markDirty() { state.dirty = true; $("docStatus").textContent = "수정됨 (저장 안 됨)"; }
+
+/* ---------------- runs ↔ HTML ---------------- */
+function runsToHtml(runs) {
+  return (runs || []).map(r => {
+    let h = esc(r.text);
+    const cls = [];
+    if (r.highlight) cls.push("hl");
+    if (r.color === "red") cls.push("red");
+    if (cls.length) h = `<span class="${cls.join(" ")}">${h}</span>`;
+    if (r.bold) h = `<b>${h}</b>`;
+    return h;
+  }).join("");
+}
+function domToRuns(el) {
+  const runs = [];
+  function push(text, f) {
+    if (!text) return;
+    const key = [!!f.bold, !!f.highlight, f.color || ""].join("|");
+    const last = runs[runs.length - 1];
+    if (last && last._k === key) { last.text += text; return; }
+    const r = { text, _k: key };
+    if (f.bold) r.bold = true;
+    if (f.highlight) r.highlight = true;
+    if (f.color) r.color = f.color;
+    runs.push(r);
+  }
+  function walk(node, f) {
+    if (node.nodeType === 3) { push(node.textContent.replace(/\n/g, " "), f); return; }
+    if (node.nodeType !== 1) return;
+    if (node.tagName === "BR") { push(" ", f); return; }
+    const nf = { ...f };
+    if (node.tagName === "B" || node.tagName === "STRONG") nf.bold = true;
+    const st = node.style || {};
+    if (st.fontWeight === "bold" || parseInt(st.fontWeight) >= 600) nf.bold = true;
+    if (node.classList.contains("hl")) nf.highlight = true;
+    if (node.classList.contains("red")) nf.color = "red";
+    for (const c of node.childNodes) walk(c, nf);
+  }
+  for (const c of el.childNodes) walk(c, {});
+  runs.forEach(r => delete r._k);
+  const out = runs.filter(r => r.text.length);
+  return out.length ? out : [{ text: "" }];
+}
+
+/* ---------------- 블록 렌더링 ---------------- */
+function blockEl(block) {
+  const div = document.createElement("div");
+  div.className = "block";
+  div.dataset.type = block.type;
+  let inner = "";
+  if (block.type === "paragraph") {
+    inner = `<div class="rich" contenteditable="true" oninput="markDirty()">${runsToHtml(block.runs)}</div>`;
+  } else if (block.type === "blank") {
+    inner = `<div class="blk-blank"><span>· 빈 줄 ·</span></div>`;
+  } else if (block.type === "section_quote") {
+    inner = `<div class="quote-wrap"><input class="quote-input" value="${esc(block.text)}" placeholder="소제목 (세로 바 인용구)" oninput="markDirty()"></div>`;
+  } else if (block.type === "divider") {
+    inner = `<div class="blk-divider"><i></i></div>`;
+  } else if (block.type === "image") {
+    const fn = block.filename;
+    inner = `<div class="img-block">
+      <input class="slot" value="${esc(block.slot || "")}" placeholder="어떤 사진 자리인지 설명 (예: 성적표 인증 사진)" oninput="markDirty()">
+      <div class="file-row">
+        ${fn ? `<img class="thumb" src="/images/${encodeURIComponent(fn)}"><span class="fname">${esc(fn)}</span>
+                <button class="btn" onclick="clearImage(this)">파일 해제</button>`
+             : `<button class="btn" onclick="pickImage(this)">사진 선택…</button>
+                <span class="hint">비워두면 자동 입력 때 건너뛰고, 나중에 직접 넣으라고 알려드려요.</span>`}
+      </div>
+      <input type="file" accept="image/*" style="display:none" onchange="uploadImage(this)">
+    </div>`;
+    div.dataset.filename = fn || "";
+  }
+  div.innerHTML = inner + `
+    <span class="ctrl">
+      <button title="위로" onclick="moveBlock(this,-1)">↑</button>
+      <button title="아래로" onclick="moveBlock(this,1)">↓</button>
+      <button title="아래에 문단 추가" onclick="insertParaBelow(this)">+</button>
+      <button title="삭제" onclick="deleteBlock(this)">✕</button>
+    </span>`;
+  return div;
+}
+function renderPost(post) {
+  $("emptyState").style.display = "none";
+  $("editArea").style.display = "";
+  $("titleInput").value = post.title || "";
+  $("tagsInput").value = (post.tags || []).join(", ");
+  const wrap = $("blocks");
+  wrap.innerHTML = "";
+  (post.blocks || []).forEach(b => wrap.appendChild(blockEl(b)));
+  ["saveBtn","previewBtn","typeBtn","deleteBtn"].forEach(id => $(id).disabled = false);
+}
+function collectPost() {
+  const blocks = [];
+  for (const el of $("blocks").children) {
+    const type = el.dataset.type;
+    if (type === "paragraph") {
+      blocks.push({ type, runs: domToRuns(el.querySelector(".rich")) });
+    } else if (type === "blank") {
+      blocks.push({ type });
+    } else if (type === "section_quote") {
+      blocks.push({ type, text: el.querySelector(".quote-input").value });
+    } else if (type === "divider") {
+      blocks.push({ type });
+    } else if (type === "image") {
+      blocks.push({ type, slot: el.querySelector(".slot").value, filename: el.dataset.filename || null });
+    }
+  }
+  const tags = $("tagsInput").value.split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
+  return { title: $("titleInput").value.trim(), tags, blocks };
+}
+
+/* ---------------- 블록 조작 ---------------- */
+function addBlock(type) {
+  const b = type === "paragraph" ? { type, runs: [{ text: "" }] }
+        : type === "section_quote" ? { type, text: "" }
+        : type === "image" ? { type, slot: "", filename: null }
+        : { type };
+  $("blocks").appendChild(blockEl(b));
+  markDirty();
+}
+function insertParaBelow(btn) {
+  const el = btn.closest(".block");
+  el.after(blockEl({ type: "paragraph", runs: [{ text: "" }] }));
+  markDirty();
+}
+function moveBlock(btn, dir) {
+  const el = btn.closest(".block");
+  const sib = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+  if (!sib) return;
+  if (dir < 0) sib.before(el); else sib.after(el);
+  markDirty();
+}
+function deleteBlock(btn) { btn.closest(".block").remove(); markDirty(); }
+
+function pickImage(btn) { btn.closest(".img-block").querySelector("input[type=file]").click(); }
+async function uploadImage(input) {
+  if (!input.files.length) return;
+  const fd = new FormData(); fd.append("file", input.files[0]);
+  try {
+    const { filename } = await api("/api/upload-image", { method: "POST", body: fd });
+    const blockDiv = input.closest(".block");
+    blockDiv.dataset.filename = filename;
+    const slot = blockDiv.querySelector(".slot").value;
+    const fresh = blockEl({ type: "image", slot, filename });
+    blockDiv.replaceWith(fresh);
+    markDirty(); toast("사진 첨부 완료: " + filename);
+  } catch (e) { toast(e.message); }
+}
+function clearImage(btn) {
+  const blockDiv = btn.closest(".block");
+  const slot = blockDiv.querySelector(".slot").value;
+  blockDiv.replaceWith(blockEl({ type: "image", slot, filename: null }));
+  markDirty();
+}
+
+/* ---------------- 서식 ---------------- */
+function selectionInRich() {
+  const s = window.getSelection();
+  if (!s.rangeCount || s.isCollapsed) return null;
+  const node = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement;
+  return node && node.closest(".rich") ? s : null;
+}
+function fmtBold() {
+  if (!selectionInRich()) { toast("문단에서 텍스트를 먼저 드래그하세요"); return; }
+  document.execCommand("bold"); markDirty();
+}
+function fmtWrap(cls) {
+  const s = selectionInRich();
+  if (!s) { toast("문단에서 텍스트를 먼저 드래그하세요"); return; }
+  const range = s.getRangeAt(0);
+  const span = document.createElement("span");
+  span.className = cls;
+  try { range.surroundContents(span); }
+  catch (e) { span.appendChild(range.extractContents()); range.insertNode(span); }
+  s.removeAllRanges(); markDirty();
+}
+function fmtClear() {
+  const s = selectionInRich();
+  if (!s) { toast("문단에서 텍스트를 먼저 드래그하세요"); return; }
+  const range = s.getRangeAt(0);
+  const text = range.toString();
+  range.deleteContents();
+  range.insertNode(document.createTextNode(text));
+  s.removeAllRanges(); markDirty();
+}
+
+/* ---------------- 저장 / 목록 / 생성 ---------------- */
+async function refreshList() {
+  const items = await api("/api/posts");
+  const wrap = $("postList");
+  wrap.innerHTML = items.map(it => `
+    <div class="post-item ${it.name === state.name ? "active" : ""}" onclick="loadPost('${esc(it.name)}')">
+      <span class="t">${esc(it.title)}</span><span class="d">${esc(it.mtime)} · ${esc(it.name)}</span>
+    </div>`).join("") || `<div style="padding:12px; font-size:12.5px; color:var(--sub)">아직 저장된 글이 없습니다.</div>`;
+}
+async function loadPost(name) {
+  if (state.dirty && !confirm("저장하지 않은 수정이 있습니다. 이동할까요?")) return;
+  try {
+    const { post } = await api("/api/post?name=" + encodeURIComponent(name));
+    state.name = name; state.dirty = false;
+    $("docName").textContent = name;
+    $("docStatus").textContent = "불러옴";
+    renderPost(post); refreshList();
+  } catch (e) { toast(e.message); }
+}
+async function savePost(silent) {
+  const post = collectPost();
+  if (!post.title) { toast("제목을 입력해 주세요"); return null; }
+  const { name } = await api("/api/save", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: state.name, post }),
+  });
+  state.name = name; state.dirty = false;
+  $("docName").textContent = name;
+  $("docStatus").textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  refreshList();
+  if (!silent) toast("저장 완료");
+  return name;
+}
+async function deletePost() {
+  if (!state.name) return;
+  if (!confirm(`"${state.name}" 글을 삭제할까요?`)) return;
+  await api("/api/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: state.name }) });
+  state.name = null; state.dirty = false;
+  $("editArea").style.display = "none"; $("emptyState").style.display = "";
+  $("docName").textContent = "문서를 선택하거나 새 글을 생성하세요"; $("docStatus").textContent = "";
+  ["saveBtn","previewBtn","typeBtn","deleteBtn"].forEach(id => $(id).disabled = true);
+  refreshList(); toast("삭제했습니다");
+}
+function toggleExtra() {
+  const e = $("extra"); e.style.display = e.style.display === "none" ? "" : "none";
+}
+const GEN_MSGS = ["글의 뼈대를 잡는 중…", "학부모님 마음을 읽는 중…", "강조할 문장을 고르는 중…", "SEO 키워드를 심는 중…", "문단을 다듬는 중…"];
+async function generate() {
+  const topic = $("topic").value.trim();
+  if (!topic) { toast("주제를 입력해 주세요"); return; }
+  const btn = $("genBtn"); btn.disabled = true;
+  let i = 0;
+  const iv = setInterval(() => { btn.textContent = GEN_MSGS[i++ % GEN_MSGS.length]; }, 2200);
+  btn.textContent = "생성 중…";
+  try {
+    const { name, post } = await api("/api/generate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic, extra: $("extra").value }),
+    });
+    state.name = name; state.dirty = false;
+    $("docName").textContent = name; $("docStatus").textContent = "생성됨 — 검토 후 저장하세요";
+    renderPost(post); refreshList(); toast("글 생성 완료");
+  } catch (e) { toast(e.message); }
+  finally { clearInterval(iv); btn.disabled = false; btn.textContent = "✦ 글 생성"; }
+}
+function newBlankPost() {
+  if (state.dirty && !confirm("저장하지 않은 수정이 있습니다. 계속할까요?")) return;
+  state.name = null; state.dirty = false;
+  $("docName").textContent = "새 글 (저장 전)"; $("docStatus").textContent = "";
+  renderPost({ title: "", tags: ["옥정영어", "옥정공부방", "옥정영어공부방"], blocks: [
+    { type: "paragraph", runs: [{ text: "안녕하세요, 옥정 중고등 영어 전문 프롬나우 영어입니다. 😊" }] },
+    { type: "blank" },
+    { type: "paragraph", runs: [{ text: "" }] },
+  ]});
+}
+async function openPreview() {
+  const name = await savePost(true);
+  if (name) window.open("/preview/" + encodeURIComponent(name), "_blank");
+}
+
+/* ---------------- 네이버 자동 입력 ---------------- */
+async function startTyping() {
+  const name = await savePost(true);
+  if (!name) return;
+  if (!confirm("네이버 에디터에 자동 입력을 시작합니다.\n크롬 창이 열리며, 완료되면 임시저장까지만 됩니다 (발행은 직접).\n진행할까요?")) return;
+  try {
+    await api("/api/type", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    pollJob();
+  } catch (e) { toast(e.message); }
+}
+function pollJob() {
+  clearInterval(jobTimer);
+  jobTimer = setInterval(updateJob, 1200);
+  updateJob();
+}
+async function updateJob() {
+  const j = await api("/api/type/status");
+  const panel = $("jobPanel");
+  if (j.state === "idle") {
+    panel.style.display = "none"; clearInterval(jobTimer); return;
+  }
+  panel.style.display = "";
+  $("jobMsg").textContent = j.message || "";
+  $("jobLog").textContent = (j.log || []).slice(-8).join("\n");
+  $("jobLog").scrollTop = $("jobLog").scrollHeight;
+  $("loginDoneBtn").style.display = j.state === "need_login" ? "" : "none";
+  $("jobCloseBtn").style.display = (j.state === "done" || j.state === "error") ? "" : "none";
+  const titles = {
+    running: '<span class="spin"></span> 자동 입력 진행 중',
+    need_login: '<span class="dot-red"></span> 네이버 로그인 필요',
+    done: '<span class="dot-green"></span> 임시저장 완료',
+    error: '<span class="dot-red"></span> 오류 발생',
+  };
+  $("jobTitle").innerHTML = titles[j.state] || titles.running;
+  let extra = "";
+  if (j.state === "done") {
+    if (j.skipped && j.skipped.length)
+      extra += `<b style="font-size:12.5px">⚠ 스킵된 블록 (직접 입력 필요)</b><ul>${j.skipped.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
+    if (j.manual_images && j.manual_images.length)
+      extra += `<b style="font-size:12.5px">🖼 직접 넣을 사진</b><ul>${j.manual_images.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
+    if (!extra) extra = `<div style="font-size:13px;color:var(--sub)">모든 블록 입력 성공 ✅ 크롬 창에서 검수 후 발행하세요.</div>`;
+  }
+  $("jobExtra").innerHTML = extra;
+}
+async function loginDone() { await api("/api/type/login-done", { method: "POST" }); }
+async function closeBrowser() {
+  await api("/api/type/close", { method: "POST" });
+  toast("브라우저를 닫았습니다");
+}
+
+/* ---------------- 초기화 ---------------- */
+(async function init() {
+  // 이 파일을 직접(파일로/미리보기로) 열면 서버가 없어 동작하지 않는다 — 명확히 안내
+  if (location.protocol !== "http:" && location.protocol !== "https:") {
+    document.body.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;font-family:'Malgun Gothic',sans-serif;">
+        <div>
+          <div style="font-size:40px;margin-bottom:16px;">⚠</div>
+          <h2 style="margin:0 0 10px;">이 파일을 직접 열면 동작하지 않아요</h2>
+          <p style="color:#6f6a5e;line-height:1.8;">
+            폴더의 <b>「블로그스튜디오 시작.bat」</b>을 더블클릭한 뒤<br>
+            자동으로 열리는 <b>http://127.0.0.1:8777</b> 탭에서 사용해 주세요.
+          </p>
+          <a href="http://127.0.0.1:8777" style="display:inline-block;margin-top:14px;padding:10px 22px;background:#22432f;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">앱 열기 →</a>
+        </div>
+      </div>`;
+    return;
+  }
+  try {
+    const cfg = await api("/api/config");
+    if (!cfg.api_key_set) $("keyBanner").style.display = "";
+  } catch (e) {}
+  refreshList();
+  updateJob().then(() => { const p = $("jobPanel"); if (p.style.display !== "none" && p.style.display !== "") pollJob(); });
+  // 진행 중이던 잡이 있으면 폴링 재개
+  api("/api/type/status").then(j => { if (j.state !== "idle") pollJob(); });
+  window.addEventListener("beforeunload", (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  // 단축키: Ctrl+S 저장
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!$("saveBtn").disabled) savePost(); }
+  });
+})();
+</script>
+</body>
+</html>
