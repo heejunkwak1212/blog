@@ -279,7 +279,6 @@ input.quote-input {
   <div class="joblog" id="jobLog"></div>
   <div id="jobExtra"></div>
   <div style="display:flex; gap:8px; margin-top:6px;">
-    <button class="btn primary" id="loginDoneBtn" style="display:none;" onclick="loginDone()">로그인 완료</button>
     <button class="btn" id="jobCloseBtn" style="display:none;" onclick="closeBrowser()">브라우저 닫고 마치기</button>
   </div>
 </div>
@@ -598,11 +597,9 @@ async function updateJob() {
   $("jobMsg").textContent = j.message || "";
   $("jobLog").textContent = (j.log || []).slice(-8).join("\n");
   $("jobLog").scrollTop = $("jobLog").scrollHeight;
-  $("loginDoneBtn").style.display = j.state === "need_login" ? "" : "none";
   $("jobCloseBtn").style.display = (j.state === "done" || j.state === "error") ? "" : "none";
   const titles = {
     running: '<span class="spin"></span> 자동 입력 진행 중',
-    need_login: '<span class="dot-red"></span> 네이버 로그인 필요',
     done: '<span class="dot-green"></span> 임시저장 완료',
     error: '<span class="dot-red"></span> 오류 발생',
   };
@@ -617,7 +614,6 @@ async function updateJob() {
   }
   $("jobExtra").innerHTML = extra;
 }
-async function loginDone() { await api("/api/type/login-done", { method: "POST" }); }
 async function closeBrowser() {
   await api("/api/type/close", { method: "POST" });
   toast("브라우저를 닫았습니다");

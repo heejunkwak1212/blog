@@ -1,0 +1,479 @@
+{
+  "title": "옥정 영어 공부방 방학특강, 우리 아이 영어 격차 여기서 뒤집어요",
+  "tags": [
+    "옥정영어",
+    "옥정공부방",
+    "옥정영어공부방",
+    "옥정방학특강",
+    "옥정영어특강",
+    "율정중영어",
+    "남문중영어",
+    "옥빛고영어",
+    "중등영어특강",
+    "고등영어특강"
+  ],
+  "blocks": [
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "안녕하세요, 옥정 중고등 영어 전문 프롬나우 영어입니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학이 다가오면 설레기보다 걱정이 먼저 드시는 학부모님들 계시죠? 😊"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "\"이번 방학엔 영어 좀 잡아줘야 하는데...\""
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "학기 중에는 학교 수업 따라가기도 벅차서 미뤄뒀던 것들, 방학 때 제대로 채워주고 싶은 마음 정말 잘 압니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "그런데 막상 어디서, 어떻게 시작해야 할지 모르겠다는 분들이 많아요."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 특강을 알아보다 보면 '집중 완성', '단기 완성' 이런 문구들이 넘치는데,"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "정작 우리 아이한테 "
+        },
+        {
+          "text": "어떤 부분이 빠져 있고 무엇을 채워야 하는지",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": " 짚어주는 곳은 찾기 어렵습니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "오늘은 프롬나우 영어의 방학 특강이 어떻게 진행되는지, 단계별로 솔직하게 말씀드릴게요."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "section_quote",
+      "text": "1단계: 빈틈 진단부터 시작합니다"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 특강의 첫 시작은 화려한 커리큘럼이 아니라 진단입니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "어떤 아이는 단어가 문제이고, 어떤 아이는 문법 구조가 흔들리고, 어떤 아이는 독해 속도가 느립니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "모든 아이에게 똑같은 방학 특강 교재를 주는 것은 맞지 않아요."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "프롬나우에서는 수업 시작 전 간단한 진단을 통해 "
+        },
+        {
+          "text": "우리 아이의 영어 약점 포인트",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": "를 먼저 파악합니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "그래야 짧은 방학 기간을 낭비 없이 쓸 수 있거든요."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "image",
+      "slot": "수업 전 진단지 또는 학생 개인별 학습 플랜 작성 사진",
+      "filename": null
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "section_quote",
+      "text": "2단계: 문법 구조를 눈에 보이게 정리합니다"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "중학교 1학년부터 고등학교 2학년까지, 영어 성적이 흔들리는 아이들의 공통점이 있어요."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "문법을 '느낌'으로 알고 있다는 겁니다. 🥲"
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "느낌으로 아는 문법은 시험장에서 흔들립니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학은 이 구조를 "
+        },
+        {
+          "text": "눈에 보이는 체계",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": "로 다시 정립할 수 있는 가장 좋은 시간입니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "프롬나우에서는 단순 암기식이 아니라, 문장 구조를 직접 분석하고 써보는 방식으로 문법을 잡아줍니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "손으로 써보고 입으로 설명할 수 있어야 진짜 내 것이 되거든요."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "section_quote",
+      "text": "3단계: 교과서 지문으로 독해 감각을 쌓습니다"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "문법을 정리한 뒤에는 실전 독해로 연결해야 합니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 특강에서는 다음 학기 교과서 본문을 미리 분석하거나, 학교 시험 유형에 맞는 지문을 집중적으로 다룹니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "특히 중학교 내신은 교과서 지문을 얼마나 정확하게 이해했느냐가 결정적입니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "고등학교 역시 "
+        },
+        {
+          "text": "교과서 중심 독해 훈련",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": "이 내신 점수의 기초가 됩니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "image",
+      "slot": "교과서 지문 분석 또는 독해 수업 중인 모습 사진",
+      "filename": null
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "section_quote",
+      "text": "4단계: 어휘를 루틴으로 만듭니다"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "단어는 한 번에 몰아서 외우면 금방 잊어버립니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 특강 기간 동안 매 수업마다 소량씩, 반복 점검하는 루틴을 만들어 주는 것이 중요합니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "프나 친구들은 수업 시작 전 짧은 단어 테스트로 하루를 엽니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "이 루틴이 쌓이면 방학이 끝날 때쯤, "
+        },
+        {
+          "text": "스스로 단어를 관리하는 습관",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": "이 생겨 있습니다. 💡"
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 특강의 핵심은 빠른 진도가 아닙니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "학기 중에 생긴 "
+        },
+        {
+          "text": "구멍을 메우고 다음 학기를 한발 앞서 준비",
+          "bold": true,
+          "highlight": true
+        },
+        {
+          "text": "하는 것, 그것이 진짜 방학 특강의 목적입니다."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "옥정 영어 공부방 프롬나우는 소수정예로 운영되기 때문에, 자리가 많지 않습니다."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "방학 전 미리 문의하셔서 우리 아이 자리를 먼저 확인해 보세요."
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "✔ 방학 특강 일정, 자리 여부, 수업 방식 모두 "
+        },
+        {
+          "text": "네이버 톡톡으로 편하게 문의",
+          "bold": true,
+          "color": "red"
+        },
+        {
+          "text": "해 주세요!"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "부담 없이 여쭤보셔도 됩니다. 언제든 반갑게 답변 드릴게요. 🤗"
+        }
+      ]
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "image",
+      "slot": "프롬나우 영어 공부방 수업 공간 또는 원장 수업 진행 모습 사진",
+      "filename": null
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "blank"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "📍 옥정 영어 과외방│중·고등 대상 개인별 지도│소수정예 수업"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "📍 교육청 정식 개인과외 교습자 제 2493호"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "📍 옥정동 중고등 영어 프롬나우"
+        }
+      ]
+    }
+  ]
+}

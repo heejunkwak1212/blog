@@ -56,7 +56,7 @@ def _safe_post_path(name: str) -> Path:
 # ---------------- 자동 입력 잡 (한 번에 하나) ----------------
 
 JOB = {
-    "state": "idle",   # idle | running | need_login | done | error
+    "state": "idle",   # idle | running | done | error (로그인은 running 중 자동 감지)
     "message": "",
     "log": [],
     "skipped": [],
@@ -77,27 +77,18 @@ def _set_job(**kwargs):
             JOB["log"] = JOB["log"][-100:]
 
 
-def _web_login_prompt():
-    """typer_bot 이 로그인 필요를 감지하면 여기로 온다.
-    웹 화면의 [로그인 완료] 버튼이 눌릴 때까지 대기."""
-    _login_event.clear()
-    _set_job(state="need_login",
-             message="열린 크롬 창에서 네이버에 로그인한 뒤, 여기서 [로그인 완료] 버튼을 눌러 주세요.",
-             log_append="네이버 로그인 대기 중...")
-    _login_event.wait()
-    _set_job(state="running", message="로그인 확인 — 계속 진행합니다.", log_append="로그인 확인")
-
-
 def _typing_job(post: dict, format_mode: str | None):
     """자동 입력 전체 과정. Playwright 는 스레드 간 공유가 안 되므로
-    시작부터 브라우저 닫기까지 전부 이 스레드 안에서 처리한다."""
+    시작부터 브라우저 닫기까지 전부 이 스레드 안에서 처리한다.
+
+    로그인은 typer_bot 이 자동 감지한다 — 크롬 창에서 로그인만 하면
+    별도 버튼 클릭 없이 바로 타이핑이 이어진다."""
     from typer_bot import TyperBot
 
     _close_event.clear()
     bot = TyperBot(
         format_mode=format_mode,
         on_status=lambda m: _set_job(message=m, log_append=m),
-        login_prompt=_web_login_prompt,
     )
     try:
         _set_job(state="running", message="브라우저를 시작합니다...",
@@ -283,6 +274,7 @@ def api_type_status():
 
 @app.post("/api/type/login-done")
 def api_login_done():
+    # 하위 호환용 — 이제 로그인은 자동 감지되므로 버튼을 눌러도 무해할 뿐이다.
     _login_event.set()
     return jsonify({"ok": True})
 

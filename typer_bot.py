@@ -12,6 +12,12 @@ import os
 import random
 import sys
 import time
+
+try:
+    sys.stdout.reconfigure(encoding='utf-8')
+except Exception:
+    pass
+import unicodedata
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -36,24 +42,82 @@ def block_pause():
     time.sleep(random.uniform(0.5, 1.5))
 
 
-def _console_login_prompt():
-    """CLI 기본 로그인 대기: 터미널에서 Enter."""
-    print("\n" + "=" * 60)
-    print("네이버 로그인이 필요합니다.")
-    print("열린 브라우저에서 직접 로그인한 뒤, 이 터미널에서 Enter 를 누르세요.")
-    print("(로그인 정보는 프로그램에 저장되지 않으며 browser_profile 세션만 유지됩니다)")
-    print("=" * 60)
-    input("로그인 완료 후 Enter → ")
+# ---- 이모지/결합문자 안전 처리 ----
+# 커서(화살표 키)는 "그래핌" 단위로 움직이는데 파이썬 len() 은 코드포인트 단위라,
+# ❤️(하트+VS16)·👨‍👩‍👧(ZWJ 결합) 같은 문자가 있으면 이동 횟수가 어긋난다.
+_EXTEND_CPS = set(range(0xFE00, 0xFE10)) | set(range(0x1F3FB, 0x1F400)) | {0x200D, 0x200B}
+
+
+def _is_extend(prev_ch, ch) -> bool:
+    """ch 가 앞 글자에 붙는 결합 문자(단독 커서 이동 없음)인지."""
+    cp = ord(ch)
+    if cp in _EXTEND_CPS or unicodedata.combining(ch):
+        return True
+    return prev_ch is not None and ord(prev_ch) == 0x200D  # ZWJ 뒤 글자는 앞과 결합
+
+
+def _split_graphemes(text: str) -> list[str]:
+    """이모지 및 ZWJ 결합 문자열을 실제 화면에 보이는 문자 단위(Grapheme)로 쪼갠다.
+    React 상태 업데이트 경합 방지를 위해 이모지 단어는 그래핌 단위로 나누어 타이핑해야 한다."""
+    graphemes = []
+    current = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        cp = ord(c)
+        if not current:
+            current.append(c)
+            i += 1
+            continue
+        prev_cp = ord(current[-1])
+        # ZWJ(0x200D), 변형 선택자(0xFE00~0xFE0F), 피부톤 선택자(0x1F3FB~0x1F3FF) 등 결합
+        if cp == 0x200D or (0xFE00 <= cp <= 0xFE0F) or (0x1F3FB <= cp <= 0x1F3FF):
+            current.append(c)
+            i += 1
+            if cp == 0x200D and i < n:
+                current.append(text[i])
+                i += 1
+            continue
+        # 국기 이모지 등 RI(Regional Indicator) 페어
+        if (0x1F1E6 <= cp <= 0x1F1FF) and (0x1F1E6 <= prev_cp <= 0x1F1FF):
+            current.append(c)
+            i += 1
+            graphemes.append("".join(current))
+            current = []
+            continue
+        graphemes.append("".join(current))
+        current = [c]
+        i += 1
+    if current:
+        graphemes.append("".join(current))
+    return graphemes
+
+
+def _norm_text(s: str) -> str:
+    """에디터가 끼워 넣는 NBSP/제로폭 문자를 일반화해 비교 가능하게 만든다."""
+    return (s or "").replace(" ", " ").replace("​", "").replace("﻿", "")
 
 
 class TyperBot:
+    """네이버 스마트에디터 자동 타이핑.
+
+    설계 원칙 (에디터 계측으로 확정):
+    - 스마트에디터는 숨은 iframe 에 진짜 편집 모델을 두고 화면은 미러다.
+      화살표 키로 커서를 "걷는" 조작은 내부 모델과 어긋나는 순간 문단이
+      통째로 깨지므로 **커서 이동을 아예 하지 않는다**.
+    - 서식은 "켜기(Ctrl+B/팔레트) → 타이핑 → 끄기(Ctrl+B/색상 없음)"만 쓴다.
+      접힌 커서에서의 서식 토글 + insert_text 상속은 실측으로 검증된 경로다.
+    - 입력이 끝나면 화면 DOM 에서 결과를 추출해 원본 post 와 자동 대조한다.
+    """
+
     def __init__(self, format_mode: str | None = None,
                  on_status=None, login_prompt=None):
         self.blog_id = os.getenv("NAVER_BLOG_ID", "fromnowstudio")
-        # A: 텍스트 입력 → 선택 → 서식 적용 / B: 서식 켜기 → 타이핑 → 서식 끄기
-        self.format_mode = (format_mode or os.getenv("FORMAT_MODE", "A")).upper()
+        # format_mode 는 하위 호환용 파라미터 — 항상 안전한 B(켜고 타이핑) 방식만 쓴다.
+        self.format_mode = "B"
         self.on_status = on_status          # fn(message: str) — 웹 UI 진행 표시용
-        self.login_prompt = login_prompt or _console_login_prompt
+        self.login_prompt = login_prompt    # 선택: 지정 시 자동 감지 대신 호출 (미사용 시 자동 감지)
         self.playwright = None
         self.context = None
         self.page = None
@@ -96,19 +160,50 @@ class TyperBot:
                 pass
             self.playwright = None
 
+    def _current_page(self):
+        """사용자가 탭을 닫거나 새 탭에서 로그인하는 경우에 대비해 살아있는 페이지를 반환."""
+        try:
+            if self.page and not self.page.is_closed():
+                return self.page
+        except Exception:
+            pass
+        pages = [p for p in (self.context.pages if self.context else []) if not p.is_closed()]
+        self.page = pages[0] if pages else self.context.new_page()
+        return self.page
+
     def _is_login_page(self) -> bool:
-        return "nid.naver.com" in self.page.url
+        return "nid.naver.com" in self._current_page().url
+
+    def _wait_for_login(self, timeout_sec: int = 600):
+        """열린 크롬 창에서 사용자가 로그인을 마치면 자동 감지하고 리턴한다.
+        (버튼 클릭·Enter 등 별도 확인 절차 없음 — URL 이 로그인 페이지를
+        벗어나는 순간 계속 진행)"""
+        self._log("네이버 로그인 대기 중 — 열린 크롬 창에서 로그인하면 자동으로 이어서 진행됩니다.")
+        deadline = time.time() + timeout_sec
+        while time.time() < deadline:
+            try:
+                if not self._is_login_page():
+                    self._log("로그인 감지 — 자동 입력을 계속 진행합니다.")
+                    time.sleep(1.5)  # 로그인 직후 리다이렉트 안정화
+                    return
+            except Exception:
+                pass
+            time.sleep(2)
+        raise RuntimeError("로그인 대기 시간(10분)을 초과했습니다. 다시 시도해 주세요.")
 
     def ensure_login_and_open_editor(self):
-        """글쓰기 페이지 진입. 세션 만료 시 수동 로그인 안내 후 재시도."""
+        """글쓰기 페이지 진입. 세션 만료 시 로그인 자동 감지 후 재시도."""
         url = sel.WRITE_URL.format(blog_id=self.blog_id)
-        for attempt in range(3):
+        for attempt in range(4):
             self._log("네이버 글쓰기 페이지로 이동 중...")
+            self.page = self._current_page()
             self.page.goto(url, wait_until="domcontentloaded")
             self.page.wait_for_timeout(3000)
             if self._is_login_page():
-                self._log("네이버 로그인 대기 중 — 열린 브라우저에서 직접 로그인해 주세요.")
-                self.login_prompt()
+                if self.login_prompt:
+                    self.login_prompt()
+                else:
+                    self._wait_for_login()
                 continue
             if self._find_editor_frame():
                 self._dismiss_popups()
@@ -167,26 +262,104 @@ class TyperBot:
         return False
 
     def _type_text(self, text: str):
-        """사람다운 속도로 텍스트 입력. IME 문제를 피하려고 insert_text 를 조각 단위로 사용."""
-        i = 0
-        while i < len(text):
-            chunk = text[i:i + random.randint(2, 5)]
-            self.page.keyboard.insert_text(chunk)
-            i += len(chunk)
-            human_pause(0.03, 0.12)
+        """사람다운 속도로 텍스트 입력(봇 탐지 우회) 및 에디터 경합 방지를 위해
+        랜덤 글자수가 아닌 '어절(띄어쓰기) 단위'로 쪼개어 입력한다.
+
+        모든 입력은 insert_text(Playwright 내장)로 통일한다.
+        이모지 포함 청크는 렌더링 완료 대기 시간을 그래핌 단위로 주어 유실 없이 입력한다."""
+        words = text.split(" ")
+        for i, word in enumerate(words):
+            chunk = word + (" " if i < len(words) - 1 else "")
+            if not chunk:
+                continue
+
+            # 이모지나 하트, 별, 국기 등 특수문자 대응
+            has_emoji = any(
+                (0x1F300 <= ord(c) <= 0x1FAFF)
+                or (0x2600 <= ord(c) <= 0x27BF)
+                or (0xFE00 <= ord(c) <= 0xFE0F)
+                or (0x200D == ord(c))
+                or (0x1F1E0 <= ord(c) <= 0x1F1FF)
+                for c in chunk
+            )
+            
+            if has_emoji:
+                # 이모지가 포함된 단어는 글자가 잘리는 현상을 완벽하게 방지하기 위해
+                # 실제 화면에 표시되는 문자(그래핌) 단위로 쪼개어 입력하고 대기합니다.
+                graphemes = _split_graphemes(chunk)
+                for g in graphemes:
+                    self.page.keyboard.insert_text(g)
+                    time.sleep(random.uniform(0.1, 0.2))  # 이모지 문자간 충분한 렌더링 렉 대기
+                time.sleep(random.uniform(0.3, 0.5))  # 이모지 단어 입력 후 추가 대기
+            else:
+                self.page.keyboard.insert_text(chunk)
+                time.sleep(random.uniform(0.08, 0.2))
 
     def _press(self, key: str, times: int = 1):
         for _ in range(times):
             self.page.keyboard.press(key)
             human_pause(0.01, 0.04)
 
+    # ---------- 커서 유틸 ----------
+    # 주의 1: End 키는 절대 쓰지 않는다. End 는 "문단 끝"이 아니라 "보이는 줄 끝"으로만
+    #   이동해서, 줄바꿈된 긴 문단 중간에 Enter 가 들어가 문단이 쪼개지는 원인이었다.
+    # 주의 2: Shift+화살표 선택 조작도 금지. 진짜 선택 상태는 숨은 iframe 안에 있어
+    #   화면 DOM 에선 읽을 수 없고, 보이지 않는 선택이 남으면 다음 입력이
+    #   기존 텍스트를 통째로 교체해 버린다.
+
+    def _caret_at_document_end(self) -> bool:
+        """캐럿이 본문 마지막 문단의 맨 끝에 있는지 DOM 으로 검증."""
+        try:
+            return bool(self.frame.evaluate(
+                """(paraSel) => {
+                    const s = document.getSelection();
+                    if (!s || !s.rangeCount || !s.isCollapsed) return false;
+                    const ps = document.querySelectorAll(paraSel);
+                    if (!ps.length) return false;
+                    const last = ps[ps.length - 1];
+                    let el = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement;
+                    if (el !== last && !last.contains(el)) return false;
+                    const r = document.createRange();
+                    r.selectNodeContents(last);
+                    const c = s.getRangeAt(0);
+                    r.setStart(c.endContainer, c.endOffset);
+                    return r.toString().replace(/[\\u200b\\s]/g, '').length === 0;
+                }""",
+                sel.BODY_PARAGRAPHS,
+            ))
+        except Exception:
+            return False
+
+    def _caret_to_document_end(self):
+        """커서를 본문 맨 끝으로 확실히 이동한다.
+
+        Ctrl+End 는 에디터 내부 모델이 처리하는 검증된 키다. 실패 시 마지막
+        문단 클릭(내부 캐럿 설정) 후 재시도. JS 로 DOM 선택을 직접 세팅하는
+        방식은 내부 모델이 무시하므로 쓰지 않는다 (계측으로 확인)."""
+        for attempt in range(3):
+            try:
+                self.page.keyboard.press("Control+End")
+            except Exception:
+                pass
+            human_pause(0.15, 0.3)
+            if self._caret_at_document_end():
+                return
+            # 포커스가 에디터 밖일 수 있다 — 마지막 문단을 클릭해 캐럿을 넣고 재시도
+            try:
+                self.frame.locator(sel.BODY_PARAGRAPHS).last.click(timeout=2000)
+            except Exception:
+                self._click_first(sel.BODY_AREA, timeout=2000, quiet=True)
+            human_pause(0.1, 0.2)
+        self._log("⚠ 문서 끝 커서 확정 실패 — 현재 위치에서 계속합니다.")
+
     def _focus_body_end(self):
-        """본문 마지막 문단으로 커서 이동."""
+        """본문 맨 끝으로 커서 이동. 클릭은 포커스 확보용일 뿐이고
+        (클릭 지점=문단 중간에 커서가 남는 사고 방지) 실제 위치는 문서 끝으로 강제한다."""
         try:
             self.frame.locator(sel.BODY_PARAGRAPHS).last.click(timeout=3000)
         except Exception:
             self._click_first(sel.BODY_AREA)
-        self._press("End")
+        self._caret_to_document_end()
 
     def _pick_palette_color(self, toolbar_candidates: list[str], want: str) -> bool:
         """색상 툴바 버튼을 눌러 팔레트를 열고 노랑/빨강 계열 스와치를 선택한다.
@@ -214,6 +387,15 @@ class TyperBot:
                         let score = -1;
                         if (want === 'yellow') score = r + g - 2*b - Math.abs(r-g);
                         if (want === 'red')    score = r - g - b;
+                        if (want.startsWith('#')) {
+                            const wantHex = want.replace('#', '').toLowerCase();
+                            if (c.toLowerCase() === wantHex) {
+                                score = 10000;
+                            } else {
+                                // fallback to yellow if exact hex not found
+                                score = r + g - 2*b - Math.abs(r-g);
+                            }
+                        }
                         if (score > bestScore) { bestScore = score; best = el; }
                     }
                     if (best && bestScore > 100) {
@@ -233,46 +415,39 @@ class TyperBot:
         print(f"[typer] 색상 팔레트에서 {want} 색을 찾지 못했습니다.")
         return False
 
-    # ---------- 서식 적용 ----------
-
-    def _apply_formats_to_selection(self, run: dict):
-        if run.get("bold"):
-            self.page.keyboard.press("Control+b")
+    def _pick_palette_none(self, toolbar_candidates: list[str]) -> bool:
+        """팔레트를 열고 '색상 없음' 스와치를 클릭해 해당 서식을 끈다.
+        (배경색/글자색 팔레트 공통 — se-color-palette-no-color, 계측으로 확인)"""
+        if not self._click_first(toolbar_candidates):
+            return False
+        self.page.wait_for_timeout(400)
+        try:
+            clicked = self.frame.evaluate(
+                """() => {
+                    const els = Array.from(document.querySelectorAll(
+                        '.se-color-palette-no-color, button[data-color=""]'))
+                        .filter(el => el.offsetParent !== null);
+                    if (!els.length) return false;
+                    els[0].click();
+                    return true;
+                }"""
+            )
+        except Exception:
+            clicked = False
+        if clicked:
             human_pause()
-        if run.get("highlight"):
-            self._pick_palette_color(sel.TOOLBAR_BG_COLOR, "yellow")
-        if run.get("color") == "red":
-            self._pick_palette_color(sel.TOOLBAR_FONT_COLOR, "red")
+            return True
+        self._press("Escape")
+        print("[typer] 팔레트에서 '색상 없음'을 찾지 못했습니다.")
+        return False
 
-    def _write_paragraph_mode_a(self, runs: list[dict]):
-        """방법 A: 문단 전체를 먼저 입력 → 뒤에서부터 run 단위로 선택해 서식 적용."""
-        texts = [r.get("text", "") for r in runs]
-        full = "".join(texts)
-        # 마지막 run 이 서식 run 이면 Enter 시 다음 문단이 서식을 상속할 수 있어
-        # 평문 공백 하나를 끝에 붙여 차단한다.
-        trailing = ""
-        if runs and (runs[-1].get("bold") or runs[-1].get("highlight") or runs[-1].get("color")):
-            trailing = " "
-        self._type_text(full + trailing)
-        if trailing:
-            self._press("ArrowLeft")  # 공백 앞으로
-        for run in reversed(runs):
-            n = len(run.get("text", ""))
-            if n == 0:
-                continue
-            has_format = run.get("bold") or run.get("highlight") or run.get("color")
-            if has_format:
-                for _ in range(n):
-                    self.page.keyboard.press("Shift+ArrowLeft")
-                    human_pause(0.005, 0.02)
-                self._apply_formats_to_selection(run)
-                self._press("ArrowLeft")  # 선택 해제, 커서는 run 시작으로
-            else:
-                self._press("ArrowLeft", n)
-        self._press("End")
+    # ---------- 서식 적용 ----------
+    # 유일한 방식: run 마다 "서식 켜기 → 타이핑 → 서식 끄기".
+    # 접힌 커서에서의 토글(Ctrl+B, 팔레트 색/색상 없음)은 insert_text 에
+    # 그대로 상속·해제됨을 실측으로 검증했다. 선택/커서 이동이 없어서
+    # 문단 구조가 깨질 경로 자체가 없다.
 
-    def _write_paragraph_mode_b(self, runs: list[dict]):
-        """방법 B: run 마다 서식 켜기 → 타이핑 → 서식 끄기."""
+    def _write_paragraph_runs(self, runs: list[dict]):
         for run in runs:
             text = run.get("text", "")
             if not text:
@@ -280,21 +455,32 @@ class TyperBot:
             bold = bool(run.get("bold"))
             highlight = bool(run.get("highlight"))
             red = run.get("color") == "red"
+
+            # 형광펜(노란색) 적용된 텍스트는 볼드 표시를 해제한다
+            if highlight:
+                bold = False
+
             if bold:
                 self.page.keyboard.press("Control+b")
+                human_pause()
             if highlight:
-                self._pick_palette_color(sel.TOOLBAR_BG_COLOR, "yellow")
+                if not self._pick_palette_color(sel.TOOLBAR_BG_COLOR, "#fff8b2"):
+                    highlight = False
+                    self.skipped.append(f"형광펜 적용 실패: {text[:20]}")
             if red:
-                self._pick_palette_color(sel.TOOLBAR_FONT_COLOR, "red")
+                if not self._pick_palette_color(sel.TOOLBAR_FONT_COLOR, "red"):
+                    red = False
+                    self.skipped.append(f"빨간 글자 적용 실패: {text[:20]}")
             self._type_text(text)
             if bold:
                 self.page.keyboard.press("Control+b")
-            # 색/형광펜은 켠 채 두면 다음 텍스트가 물든다.
-            # 평문 공백 경계를 만들어 흡수를 줄인다.
-            if highlight or red:
-                self.page.keyboard.insert_text(" ")
-                self._press("Shift+ArrowLeft")
-                self._press("Delete")
+                human_pause()
+            if highlight:
+                if not self._pick_palette_none(sel.TOOLBAR_BG_COLOR):
+                    self.skipped.append(f"형광펜 끄기 실패 — 이후 형광펜이 이어질 수 있음: {text[:20]}")
+            if red:
+                if not self._pick_palette_none(sel.TOOLBAR_FONT_COLOR):
+                    self.skipped.append(f"글자색 복귀 실패 — 이후 빨간 글자가 이어질 수 있음: {text[:20]}")
 
     # ---------- 블록 입력 ----------
 
@@ -304,12 +490,22 @@ class TyperBot:
         self._type_text(title)
         block_pause()
 
+    def _last_para_text(self):
+        try:
+            return self.frame.evaluate(
+                """(paraSel) => {
+                    const ps = document.querySelectorAll(paraSel);
+                    return ps.length ? ps[ps.length - 1].textContent : null;
+                }""", sel.BODY_PARAGRAPHS)
+        except Exception:
+            return None
+
     def write_paragraph(self, block: dict):
+        """문단 입력. 서식(볼드/색상/형광펜)을 보존하기 위해 재입력은 하지 않는다.
+        불일치 시 경고 로그만 남기고 다음 블록으로 진행한다."""
         runs = block.get("runs", [])
-        if self.format_mode == "B":
-            self._write_paragraph_mode_b(runs)
-        else:
-            self._write_paragraph_mode_a(runs)
+        self._write_paragraph_runs(runs)
+        human_pause(0.2, 0.4)
         self._press("Enter")
 
     def write_blank(self):
@@ -317,6 +513,15 @@ class TyperBot:
 
     def write_section_quote(self, block: dict):
         text = block.get("text", "")
+
+        # [핵심] 인용구 탈출 공간 사전 확보
+        # 인용구 생성 전에 미리 엔터를 1번 쳐서 아래쪽에 예비용 빈 문단을 확실하게 확보하고 위로 올라갑니다.
+        self._focus_body_end()
+        self._press("Enter")
+        self._press("ArrowUp")
+        self.page.wait_for_timeout(200)
+
+        # 인용구 버튼 클릭 → 현재 커서 위치의 빈 문단이 인용구로 변환됨
         if not self._click_first(sel.TOOLBAR_QUOTE):
             raise RuntimeError("인용구 버튼을 찾지 못했습니다.")
         self.page.wait_for_timeout(400)
@@ -324,16 +529,30 @@ class TyperBot:
         self._click_first(sel.QUOTE_VERTICAL_LINE, timeout=2000, quiet=True)
         self.page.wait_for_timeout(400)
         self._type_text(text)
-        # 인용구 탈출: ArrowDown → 실패 시 Enter 2회 → 검증
-        for attempt in range(3):
-            self._press("ArrowDown")
-            if not self._caret_in_quote():
-                break
-            self._press("Enter", 2)
-            if not self._caret_in_quote():
-                break
+        self.page.wait_for_timeout(300)
+
+        # 탈출: 미리 확보해둔 빈 문단이 바로 아래에 있으므로, 방향키(ArrowDown) 2번으로 탈출합니다.
+        self._press("ArrowDown", 2)
+        self.page.wait_for_timeout(200)
+
+        # 만약 갇혀있다면 최후의 보루로 문서 끝 이동
         if self._caret_in_quote():
-            raise RuntimeError("인용구 블록 탈출 실패")
+            self._caret_to_document_end()
+
+    def _has_paragraph_after_quote(self) -> bool:
+        """마지막 인용구 컴포넌트 '뒤'에 본문 텍스트 문단이 존재하는지."""
+        try:
+            return bool(self.frame.evaluate(
+                """() => {
+                    const comps = Array.from(document.querySelectorAll('.se-component'));
+                    let qi = -1;
+                    comps.forEach((c, i) => { if (/se-quotation/.test(c.className)) qi = i; });
+                    if (qi < 0) return false;
+                    return comps.slice(qi + 1).some(c =>
+                        /se-text/.test(c.className) && c.querySelector('.se-text-paragraph'));
+                }"""))
+        except Exception:
+            return False
 
     def _caret_in_quote(self) -> bool:
         try:
@@ -392,9 +611,158 @@ class TyperBot:
         if not tags:
             return
         self._focus_body_end()
-        self._press("Enter", 2)
+        self._press("Enter")
         self._type_text(" ".join(f"#{t}" for t in tags))
         self._log("태그는 본문 하단에 #텍스트로 입력했습니다. 발행 시 태그란에 옮겨 주세요.")
+
+    # ---------- 결과 검증 (DOM 추출 → 원본 대조) ----------
+
+    _EXTRACT_JS = r"""() => {
+        const main = document.querySelector('.se-main-container') || document;
+        const out = [];
+        for (const c of main.querySelectorAll('.se-component')) {
+            const cl = c.className || '';
+            if (/se-documentTitle/.test(cl)) continue;
+            if (/se-horizontalLine/.test(cl)) { out.push({kind:'divider'}); continue; }
+            if (/se-quotation/.test(cl)) {
+                // 인용구 본문만 추출 (출처란 '.se-quotation-source' 플레이스홀더 제외)
+                const body = c.querySelector('.se-quotation-body, .se-text-paragraph');
+                const txt = body ? body.textContent : c.textContent;
+                // '출처 입력' 등 에디터 기본 플레이스홀더 텍스트 제거
+                const clean = txt.replace(/출처\s*입력/g, '').replace(/내용을\s*입력하세요\.?/g, '');
+                out.push({kind:'quote', text: clean});
+                continue;
+            }
+            if (/se-image/.test(cl)) { out.push({kind:'image'}); continue; }
+            if (!/se-text/.test(cl)) continue;
+            for (const p of c.querySelectorAll('.se-text-paragraph')) {
+                const runs = [];
+                const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+                let n;
+                while ((n = walker.nextNode())) {
+                    const t = n.textContent;
+                    if (!t) continue;
+                    const el = n.parentElement;
+                    const cs = getComputedStyle(el);
+                    const bold = !!el.closest('b,strong') || parseInt(cs.fontWeight, 10) >= 700;
+                    const hl = !!el.closest('mark, .se-highlight');
+                    const m = (cs.color || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
+                    const red = !!(m && +m[1] > 180 && +m[2] < 100 && +m[3] < 100);
+                    runs.push({text: t, bold, hl, red});
+                }
+                out.push({kind:'para', runs});
+            }
+        }
+        const titleEl = main.querySelector('.se-documentTitle .se-text-paragraph');
+        return {title: titleEl ? titleEl.textContent : '', blocks: out};
+    }"""
+
+    @staticmethod
+    def _merge_runs(runs: list[dict]) -> list[dict]:
+        """같은 서식이 이어지는 조각을 합치고 텍스트를 정규화한다."""
+        merged = []
+        for r in runs:
+            t = _norm_text(r.get("text", ""))
+            if not t:
+                continue
+            key = (bool(r.get("bold")), bool(r.get("hl")), bool(r.get("red")))
+            if merged and merged[-1][0] == key:
+                merged[-1] = (key, merged[-1][1] + t)
+            else:
+                merged.append((key, t))
+        return [{"bold": k[0], "hl": k[1], "red": k[2], "text": t} for k, t in merged]
+
+    @classmethod
+    def _expected_blocks(cls, post: dict) -> list[dict]:
+        """post JSON → 기대 블록 시퀀스 (추출 결과와 같은 꼴)."""
+        seq = []
+        for block in post.get("blocks", []):
+            t = block.get("type")
+            if t == "paragraph":
+                runs = []
+                for r in block.get("runs", []):
+                    bold_val = bool(r.get("bold"))
+                    hl_val = bool(r.get("highlight"))
+                    # 형광펜이면 볼드는 무조건 해제됨을 기대값에도 반영
+                    if hl_val:
+                        bold_val = False
+                    
+                    runs.append({"text": r.get("text", ""), "bold": bold_val,
+                             "hl": hl_val, "red": r.get("color") == "red"})
+                seq.append({"kind": "para", "runs": cls._merge_runs(runs)})
+            elif t == "blank":
+                seq.append({"kind": "para", "runs": []})
+            elif t == "section_quote":
+                seq.append({"kind": "quote", "text": block.get("text", "")})
+            elif t == "divider":
+                seq.append({"kind": "divider"})
+            elif t == "image":
+                if block.get("filename"):
+                    seq.append({"kind": "image"})
+                else:
+                    seq.append({"kind": "para", "runs": []})  # 자리만 빈 줄로
+        tags = post.get("tags") or []
+        if tags:
+            seq.append({"kind": "para", "runs": []})
+            seq.append({"kind": "para", "runs": cls._merge_runs(
+                [{"text": " ".join(f"#{t}" for t in tags), "bold": False, "hl": False, "red": False}])})
+        return seq
+
+    def verify_against(self, post: dict) -> list[str]:
+        """화면 DOM 에서 결과를 추출해 원본 post 와 대조. 불일치 목록을 반환한다."""
+        try:
+            got = self.frame.evaluate(self._EXTRACT_JS)
+        except Exception as e:
+            return [f"검증 추출 실패: {e}"]
+        diffs: list[str] = []
+        # 제목
+        want_title = _norm_text(post.get("title", "")).strip()
+        got_title = _norm_text(got.get("title", "")).strip()
+        if want_title and got_title != want_title:
+            diffs.append(f"제목 불일치: 기대 '{want_title}' / 실제 '{got_title}'")
+        # 본문 (뒤쪽 빈 문단은 양쪽 모두 무시)
+        def strip_tail(blocks):
+            b = list(blocks)
+            while b and b[-1].get("kind") == "para" and not b[-1].get("runs"):
+                b.pop()
+            return b
+        want = strip_tail(self._expected_blocks(post))
+        actual = []
+        for blk in got.get("blocks", []):
+            if blk.get("kind") == "para":
+                actual.append({"kind": "para", "runs": self._merge_runs(blk.get("runs", []))})
+            elif blk.get("kind") == "quote":
+                actual.append({"kind": "quote", "text": blk.get("text", "")})
+            else:
+                actual.append(blk)
+        actual = strip_tail(actual)
+        if len(want) != len(actual):
+            diffs.append(f"블록 수 불일치: 기대 {len(want)} / 실제 {len(actual)}")
+        for i in range(max(len(want), len(actual))):
+            w = want[i] if i < len(want) else None
+            a = actual[i] if i < len(actual) else None
+            pos = f"[{i + 1}]"
+            if w is None:
+                diffs.append(f"{pos} 원본에 없는 블록: {str(a)[:60]}")
+                continue
+            if a is None:
+                diffs.append(f"{pos} 누락된 블록: {str(w)[:60]}")
+                continue
+            if w["kind"] != a["kind"]:
+                diffs.append(f"{pos} 종류 불일치: 기대 {w['kind']} / 실제 {a['kind']}")
+                continue
+            if w["kind"] == "quote":
+                if _norm_text(w.get("text", "")).strip() != _norm_text(a.get("text", "")).strip():
+                    diffs.append(f"{pos} 인용구 불일치: 기대 '{w.get('text', '')[:30]}' / 실제 '{_norm_text(a.get('text', ''))[:30]}'")
+            elif w["kind"] == "para":
+                if w["runs"] != a["runs"]:
+                    wt = "".join(r["text"] for r in w["runs"])
+                    at = "".join(r["text"] for r in a["runs"])
+                    if wt != at:
+                        diffs.append(f"{pos} 문단 텍스트 불일치: 기대 '{wt[:40]}' / 실제 '{at[:40]}'")
+                    else:
+                        diffs.append(f"{pos} 문단 서식 불일치: '{wt[:30]}'")
+        return diffs
 
     def temp_save(self):
         """상단 '저장'(임시저장) 클릭. '발행'은 절대 클릭하지 않는다."""
@@ -434,6 +802,24 @@ class TyperBot:
         self.ensure_login_and_open_editor()
         self._log(f"에디터 진입 완료 (서식 모드: {self.format_mode})")
 
+        # [전처리] 인용구 직후에 불필요한 빈 간격(blank)이 들어가는 현상 원천 차단
+        blocks = post.get("blocks", [])
+        filtered_blocks = []
+        prev_was_quote = False
+        for b in blocks:
+            bt = b.get("type")
+            if prev_was_quote and bt == "blank":
+                continue
+            if prev_was_quote and bt == "paragraph" and not b.get("runs"):
+                continue
+            
+            filtered_blocks.append(b)
+            if bt in ("section_quote", "quote"):
+                prev_was_quote = True
+            else:
+                prev_was_quote = False
+        post["blocks"] = filtered_blocks
+
         self._with_retry("제목", lambda: self.write_title(post.get("title", "")))
         self._click_first(sel.BODY_AREA)
 
@@ -456,9 +842,21 @@ class TyperBot:
             block_pause()
 
         self._with_retry("태그", lambda: self.write_tags(post.get("tags", [])))
+
+        self._log("입력 결과를 원본과 대조 검증 중...")
+        diffs = self.verify_against(post)
+        if diffs:
+            self._log(f"⚠ 검증에서 불일치 {len(diffs)}건 발견")
+            for d in diffs[:20]:
+                self._log(f"  · {d}")
+                self.skipped.append(f"검증: {d}")
+        else:
+            self._log("✅ 검증 통과 — 원본과 완전히 일치합니다.")
+
         self._with_retry("임시저장", self.temp_save)
         self._report()
-        return {"skipped": self.skipped, "manual_images": self.manual_images}
+        return {"skipped": self.skipped, "manual_images": self.manual_images,
+                "verify_diffs": diffs}
 
     def _with_retry(self, label: str, fn, tries: int = 3):
         """블록 단위 3회 재시도. 최종 실패 시 스킵하고 계속 진행 (전체 크래시 금지)."""

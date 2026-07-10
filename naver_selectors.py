@@ -65,6 +65,8 @@ TOOLBAR_BOLD = [
 ]
 # 글자색 (빨간 글씨)
 TOOLBAR_FONT_COLOR = [
+    "button.se-font-color-toolbar-button",
+    "button[data-log='prt.color']",
     "button[data-name='font-color']",
     ".se-toolbar-item-font-color button.se-toolbar-option-expand-button",
     ".se-toolbar-item-font-color button",
@@ -72,6 +74,8 @@ TOOLBAR_FONT_COLOR = [
 ]
 # 글자 배경색 (형광펜)
 TOOLBAR_BG_COLOR = [
+    "button.se-background-color-toolbar-button",
+    "button[data-log='prt.bgcolor']",
     "button[data-name='background-color']",
     ".se-toolbar-item-background-color button.se-toolbar-option-expand-button",
     ".se-toolbar-item-background-color button",
